@@ -1,0 +1,72 @@
+# =====================================================================
+# PASANG SEKALI SAJA di repo kamu: .github/workflows/build-from-zip.yml
+# Setelah itu cukup UPLOAD file .zip proyek ke root repo -> otomatis
+# unzip -> build -> APK muncul di tab "Releases" (dan Actions > Artifacts).
+# Nomor versi naik otomatis tiap build, jadi APK baru bisa menimpa yang lama.
+# Opsional: repo Settings > Secrets > Actions > GEMINI_API_KEY (jadi key bawaan app).
+# =====================================================================
+name: Build APK dari ZIP
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '*.zip'
+      - '**/*.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Cari file zip terbaru
+        id: z
+        run: |
+          ZIP=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD 2>/dev/null | grep -i '\.zip$' | head -1 || true)
+          if [ -z "$ZIP" ]; then ZIP=$(ls -t *.zip 2>/dev/null | head -1 || true); fi
+          if [ -z "$ZIP" ]; then echo "Tidak ada file .zip di repo"; exit 1; fi
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "Pakai: $ZIP"
+
+      - name: Unzip
+        run: |
+          rm -rf _src && mkdir _src
+          unzip -q "${{ steps.z.outputs.zip }}" -d _src
+          SETTINGS=$(find _src \( -name settings.gradle.kts -o -name settings.gradle \) | head -1)
+          if [ -z "$SETTINGS" ]; then echo "settings.gradle(.kts) tidak ditemukan di zip"; exit 1; fi
+          echo "ROOT=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Build APK (versi naik otomatis)
+        working-directory: ${{ env.ROOT }}
+        run: gradle assembleRelease --no-daemon -Pvc=${{ github.run_number }} -PGEMINI_KEY="${{ secrets.GEMINI_API_KEY }}"
+
+      - name: Rapikan nama APK
+        run: |
+          cp "${{ env.ROOT }}/app/build/outputs/apk/release/app-release.apk" "VoiceNote-v1.0.${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoiceNote-v1.0.${{ github.run_number }}
+          path: VoiceNote-v1.0.${{ github.run_number }}.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Voice Note v1.0.${{ github.run_number }}
+          files: VoiceNote-v1.0.${{ github.run_number }}.apk
