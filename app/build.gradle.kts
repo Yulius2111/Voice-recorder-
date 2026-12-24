@@ -15,7 +15,7 @@ android {
         applicationId = "com.example.voicenote"
         minSdk = 29
         targetSdk = 34
-        versionCode = vc
+        versionCode = 1000 + vc  // selalu di atas build lama, walau nomor run workflow mulai dari 1 lagi
         versionName = "1.0.$vc"
         buildConfigField("String", "GEMINI_KEY", "\"$geminiKey\"")
     }
