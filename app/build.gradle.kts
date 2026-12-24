@@ -3,8 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Diisi workflow: -Pvc=<nomor build> -PGEMINI_KEY=<secret opsional>
-val vc = (project.findProperty("vc") as String?)?.toIntOrNull() ?: 1
+// Diisi workflow: -PGEMINI_KEY=<secret opsional>
 val geminiKey = (project.findProperty("GEMINI_KEY") as String?) ?: ""
 
 android {
@@ -15,8 +14,8 @@ android {
         applicationId = "com.example.voicenote"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1000 + vc  // selalu di atas build lama, walau nomor run workflow mulai dari 1 lagi
-        versionName = "1.0.$vc"
+        versionCode = 1033 // tampil sebagai versi 2; angka internal harus selalu naik
+        versionName = "2"
         buildConfigField("String", "GEMINI_KEY", "\"$geminiKey\"")
     }
 

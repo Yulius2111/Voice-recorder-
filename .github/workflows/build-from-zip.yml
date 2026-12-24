@@ -5,6 +5,10 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -13,25 +17,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
 
-      - name: Cari proyek lengkap di dalam zip
+      - name: Susun proyek (zip dasar + file update di repo)
         run: |
-          shopt -s nullglob nocaseglob
-          for ZIP in VoiceNote.zip $(git log --name-only --pretty=format: -- '*.zip' | grep -i '\.zip$') *.zip; do
-            [ -f "$ZIP" ] || continue
-            rm -rf _src && mkdir _src
-            unzip -q -o "$ZIP" -d _src || continue
-            SETTINGS=$(find _src \( -name settings.gradle.kts -o -name settings.gradle \) | head -1)
-            if [ -n "$SETTINGS" ]; then
-              echo "Pakai: $ZIP"
-              echo "ROOT=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
-              exit 0
-            fi
+          rm -rf _src _base && mkdir _src
+          if [ -f VoiceNote.zip ]; then
+            unzip -q VoiceNote.zip -d _base
+            SETTINGS=$(find _base -name 'settings.gradle*' | head -1)
+            [ -n "$SETTINGS" ] && cp -a "$(dirname "$SETTINGS")/." _src/
+          fi
+          for f in app settings.gradle.kts build.gradle.kts gradle.properties; do
+            if [ -e "$f" ]; then cp -a "$f" _src/; fi
           done
-          echo "Tidak ada zip berisi proyek lengkap. Upload VoiceNote.zip ke halaman depan repo."
-          exit 1
+          for f in settings.gradle.kts app/src/main/AndroidManifest.xml app/keystore/voicenote.jks; do
+            [ -f "_src/$f" ] || { echo "Tidak ada: $f"; exit 1; }
+          done
+          echo "VERSI=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' _src/app/build.gradle.kts)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -42,21 +43,20 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Build APK (versi naik otomatis)
-        working-directory: ${{ env.ROOT }}
-        run: gradle assembleRelease --no-daemon -Pvc=${{ github.run_number }} -PGEMINI_KEY="${{ secrets.GEMINI_API_KEY }}"
+      - name: Build APK Release saja
+        working-directory: _src
+        run: gradle :app:assembleRelease --no-daemon -PGEMINI_KEY="${{ secrets.GEMINI_API_KEY }}"
 
       - name: Rapikan nama APK
-        run: |
-          cp "${{ env.ROOT }}/app/build/outputs/apk/release/app-release.apk" "VoiceNote2-v1.0.${{ github.run_number }}.apk"
+        run: cp _src/app/build/outputs/apk/release/app-release.apk "VoiceNote2-v$VERSI.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VoiceNote2-v1.0.${{ github.run_number }}
-          path: VoiceNote2-v1.0.${{ github.run_number }}.apk
+          name: VoiceNote2-v${{ env.VERSI }}
+          path: VoiceNote2-v${{ env.VERSI }}.apk
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Voice Note 2 v1.0.${{ github.run_number }}
-          files: VoiceNote2-v1.0.${{ github.run_number }}.apk
+          tag_name: v${{ env.VERSI }}
+          name: Voice Note 2 v${{ env.VERSI }}
+          files: VoiceNote2-v${{ env.VERSI }}.apk
