@@ -58,15 +58,15 @@ jobs:
 
       - name: Rapikan nama APK
         run: |
-          cp "${{ env.ROOT }}/app/build/outputs/apk/release/app-release.apk" "VoiceNote-v1.0.${{ github.run_number }}.apk"
+          cp "${{ env.ROOT }}/app/build/outputs/apk/release/app-release.apk" "VoiceNote2-v1.0.${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VoiceNote-v1.0.${{ github.run_number }}
-          path: VoiceNote-v1.0.${{ github.run_number }}.apk
+          name: VoiceNote2-v1.0.${{ github.run_number }}
+          path: VoiceNote2-v1.0.${{ github.run_number }}.apk
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Voice Note v1.0.${{ github.run_number }}
-          files: VoiceNote-v1.0.${{ github.run_number }}.apk
+          name: Voice Note 2 v1.0.${{ github.run_number }}
+          files: VoiceNote2-v1.0.${{ github.run_number }}.apk
